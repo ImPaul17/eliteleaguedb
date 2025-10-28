@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>FC 25 — Generador de Base de Datos (Liga/Equipos/Jugadores)</title>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@4/dist/tesseract.min.js"></script>
+  <style>
+    :root{
+      --bg:#0b0f14; --panel:#111822; --muted:#6b7a90; --text:#e8eefc; --accent:#4cc9f0; --accent2:#a0eade; --danger:#ff6b6b; --ok:#2ec4b6;
+    }
+    *{box-sizing:border-box;}
+    body{margin:0;background:var(--bg);color:var(--text);font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,"Apple Color Emoji","Segoe UI Emoji";}
+    header{position:sticky;top:0;z-index:10;background:linear-gradient(180deg,#0b0f14 60%,#0b0f1400);padding:16px 20px;border-bottom:1px solid #1b2533;display:flex;gap:12px;align-items:center;}
+    header h1{font-size:18px;margin:0;font-weight:700;letter-spacing:.3px}
+    header .pill{padding:6px 10px;background:#142233;border:1px solid #213248;border-radius:999px;color:var(--muted)}
+    main{padding:20px;max-width:1100px;margin:0 auto}
+    .grid{display:grid;gap:16px}
+    .cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+    @media (max-width:900px){.cols-2,.cols-3{grid-template-columns:1fr}}
+    .card{background:var(--panel);border:1px solid #1b2636;border-radius:14px;padding:16px;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+    h2{margin:0 0 10px 0;font-size:20px}
+    h3{margin:12px 0 8px 0;font-size:16px;color:#cfe2ff}
+    label{font-size:13px;color:var(--muted);display:block;margin:8px 0 6px}
+    input[type="text"],input[type="number"],input[type="date"],select,textarea{width:100%;padding:10px 12px;border-radius:10px;border:1px solid #22324a;background:#0d1520;color:var(--text)}
+    textarea{min-height:72px}
+    input[type="file"]{color:var(--muted)}
+    .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+    .btn{border:1px solid #26435b;background:#0e1a26;color:var(--text);padding:10px 14px;border-radius:12px;font-weight:600;cursor:pointer}
+    .btn:hover{background:#0f2233}
+    .btn.primary{border-color:transparent;background:linear-gradient(180deg,var(--accent),#2fb6de);color:#001821}
+    .btn.ghost{background:transparent;border-color:#2a3d57}
+    .btn.danger{border-color:transparent;background:linear-gradient(180deg,#ff7b7b,#ff5252);color:#200}
+    .tag{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;background:#142233;border:1px solid #203247;color:#b7c6de;margin:4px 6px 0 0}
+    .small{font-size:12px;color:var(--muted)}
+    .list{display:flex;flex-direction:column;gap:10px}
+    .item{display:flex;gap:12px;align-items:center;padding:10px;border:1px dashed #28405c;border-radius:12px}
+    .avatar{width:42px;height:42px;border-radius:10px;background:#0b0f14;border:1px solid #223247;object-fit:cover}
+    .crest{width:36px;height:36px;border-radius:50%;background:#0b0f14;border:1px solid #223247;object-fit:cover}
+    .logo{width:64px;height:64px;border-radius:12px;background:#0b0f14;border:1px solid #223247;object-fit:cover}
+    .spacer{flex:1}
+    .kbd{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;background:#0b1622;border:1px solid #213448;border-radius:6px;padding:2px 6px;color:#cbd5e1}
+    .warning{color:#ffb4b4}
+    .divider{height:1px;background:#1b2636;margin:10px 0}
+    .help{font-size:12px;color:#9fb3c8}
+  </style>
+</head>
+<body>
+<header>
+  <h1>⚽ FC 25 — Generador de Base de Datos</h1>
+  <span class="pill">Todo ocurre en tu navegador. No se sube nada.</span>
+  <div class="spacer"></div>
+  <button class="btn ghost" id="btnImport">Importar JSON</button>
+  <button class="btn primary" id="btnExport">Exportar JSON</button>
+</header>
+
+<main>
+  <section class="grid cols-2">
+    <div class="card" id="stepLeague">
+      <h2>1) Crear Liga</h2>
+      <div class="grid cols-2">
+        <div>
+          <label>Nombre de la liga</label>
+          <input id="leagueName" type="text" placeholder="Ej. Liga Estelar" />
+        </div>
+        <div>
+          <label>Nación / País</label>
+          <input id="leagueNation" type="text" placeholder="Ej. España" />
+        </div>
+        <div>
+          <label>Nº de equipos</label>
+          <input id="leagueTeams" type="number" min="1" max="80" value="20" />
+        </div>
+        <div>
+          <label>Logo de la liga (PNG/JPG)</label>
+          <input id="leagueLogo" type="file" accept="image/*,.dds" />
+        </div>
+        <div class="row">
+          <img id="leagueLogoPreview" class="logo" alt="logo" />
+          <button class="btn primary" id="btnCreateLeague">Guardar liga</button>
+          <span class="help">Después podrás editar cualquier dato.</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" id="stepTeams">
+      <h2>2) Equipos de la liga</h2>
+      <div class="row" style="margin-bottom:8px">
+        <button class="btn" id="btnAddTeam">Añadir equipo</button>
+        <span class="help">Introduce nombre y escudo. Se recomienda llegar a <span id="targetTeams">0</span> equipos.</span>
+      </div>
+      <div class="list" id="teamsList"></div>
+    </div>
+  </section>
+
+  <section class="card" id="stepPlayers" style="margin-top:16px">
+    <h2>3) Jugadores</h2>
+    <div class="grid cols-3">
+      <div>
+        <label>Equipo</label>
+        <select id="playerTeam"></select>
+      </div>
+      <div>
+        <label>Foto del jugador</label>
+        <input id="playerPhoto" type="file" accept="image/*,.dds" />
+      </div>
+      <div class="row" style="align-items:flex-end">
+        <img id="playerPhotoPreview" class="avatar" alt="foto" />
+      </div>
+      <div>
+        <label>Nombre completo</label>
+        <input id="playerName" type="text" placeholder="Ej. Juan Pérez" />
+      </div>
+      <div>
+        <label>Nacionalidad</label>
+        <input id="playerNation" type="text" placeholder="Ej. Argentina" />
+      </div>
+      <div>
+        <label>Fecha de nacimiento</label>
+        <input id="playerDOB" type="date" />
+      </div>
+      <div>
+        <label>Media (1–99)</label>
+        <input id="playerOverall" type="number" min="1" max="99" value="75" />
+      </div>
+      <div>
+        <label>Potencial (1–99)</label>
+        <input id="playerPotential" type="number" min="1" max="99" value="80" />
+      </div>
+      <div>
+        <label>Dorsal (1–99)</label>
+        <input id="playerNumber" type="number" min="1" max="99" value="9" />
+      </div>
+      <div>
+        <label>Altura (cm)</label>
+        <input id="playerHeight" type="number" min="130" max="220" value="180" />
+      </div>
+      <div>
+        <label>Peso (kg)</label>
+        <input id="playerWeight" type="number" min="45" max="130" value="75" />
+      </div>
+      <div>
+        <label>Pierna buena</label>
+        <select id="playerFoot"><option>Derecha</option><option>Izquierda</option></select>
+      </div>
+      <div>
+        <label>Tipo de cuerpo (manual)</label>
+        <input id="playerBodyType" type="text" placeholder="Ej. Delgado / Fuerte / Personalizado" />
+      </div>
+      <div>
+        <label>Filigranas (1–5 ⭐)</label>
+        <input id="playerSkills" type="number" min="1" max="5" value="3" />
+      </div>
+      <div>
+        <label>Pierna mala (1–5 ⭐)</label>
+        <input id="playerWeakFoot" type="number" min="1" max="5" value="3" />
+      </div>
+      <div>
+        <label>Posiciones (máx. 4)</label>
+        <select id="playerPositions" multiple size="6"></select>
+        <div class="small">Mantén <span class="kbd">Ctrl/Cmd</span> para multiselección (máx. 4).</div>
+      </div>
+      <div>
+        <label>Playstyles (separados por coma)</label>
+        <input id="playerPlaystyles" type="text" placeholder="Ej. Power Shot, Rapid, Anticipación" />
+      </div>
+      <div>
+        <label>Imagen de estadísticas (opcional)</label>
+        <input id="playerStatsImg" type="file" accept="image/*,.dds" />
+        <div class="row" style="margin-top:8px">
+          <button class="btn" id="btnOCR">Extraer texto (OCR)</button>
+          <span class="help">Convierte la captura de estadísticas a texto. Requiere conexión.</span>
+        </div>
+        <label>Texto extraído (editable)</label>
+        <textarea id="statsOCRText" placeholder="Aquí aparecerá el texto de la imagen"></textarea>
+        <div class="row">
+          <button class="btn" id="btnParseStats">Interpretar estadísticas</button>
+          <span class="help">Intenta mapear atributos (1–99) a un objeto JSON.</span>
+        </div>
+        <pre id="statsJSON" class="small" style="white-space:pre-wrap;background:#0b1622;border:1px solid #223247;border-radius:10px;padding:8px"></pre>
+      </div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button class="btn primary" id="btnAddPlayer">Añadir jugador</button>
+      <button class="btn ghost" id="btnClearPlayer">Limpiar formulario</button>
+      <span class="spacer"></span>
+      <span class="help">Consejo: exporta periódicamente para guardar tu progreso.</span>
+    </div>
+
+    <div class="divider"></div>
+
+    <h3>Plantillas</h3>
+    <div id="playersByTeam"></div>
+  </section>
+</main>
+
+<script>
+  // =================== Estado ===================
+  const POSITIONS = ["POR","DFC","LD","LI","MCD","MC","MD","MI","MCO","DC","ED","EI"];
+  const state = {
+    league: { name: "", nation: "", logo: "", numberOfTeams: 0 },
+    teams: [], // {id,name,crest,players:[]}
+  };
+  let idSeq = 1;
+
+  // =================== Utilidades ===================
+  const $ = (sel) => document.querySelector(sel);
+  function fileToDataURL(file){
+    return new Promise((resolve,reject)=>{
+      if(!file) return resolve("");
+      const isDDS = file.name?.toLowerCase().endsWith('.dds');
+      if(!isDDS){
+        const r = new FileReader(); r.onload=()=>resolve(r.result); r.onerror=reject; r.readAsDataURL(file); return;
+      }
+      // DDS: leemos ArrayBuffer y decodificamos a PNG DataURL
+      const rr = new FileReader();
+      rr.onload = async ()=>{
+        try{
+          const pngDataUrl = await decodeDDS(new Uint8Array(rr.result));
+          resolve(pngDataUrl);
+        }catch(err){ reject(err); }
+      };
+      rr.onerror = reject; rr.readAsArrayBuffer(file);
+    });
+  }
+  function downloadJSON(obj, filename){
+    const blob = new Blob([JSON.stringify(obj,null,2)], {type:'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = filename; a.click();
+    URL.revokeObjectURL(url);
+  }
+  function ensureMaxPositions(selectEl, max=4){
+    const selected = Array.from(selectEl.selectedOptions);
+    if(selected.length>max){
+      // deselect the last changed one
+      selected[selected.length-1].selected=false;
+      alert(`Máximo ${max} posiciones.`);
+    }
+  }
+
+  // =================== Pintado ===================
+  function renderPositions(){
+    const sel = $('#playerPositions');
+    sel.innerHTML = '';
+    POSITIONS.forEach(p=>{
+      const opt = document.createElement('option');
+      opt.value=p; opt.textContent=p; sel.appendChild(opt);
+    });
+  }
+  function renderTeamsSelect(){
+    const sel = $('#playerTeam');
+    sel.innerHTML = '';
+    if(state.teams.length===0){
+      const o = document.createElement('option');
+      o.textContent = '— crea equipos primero —';
+      sel.appendChild(o);
+      sel.disabled = true;
+    } else {
+      sel.disabled=false;
+      state.teams.forEach(t=>{
+        const o = document.createElement('option');
+        o.value=t.id; o.textContent=t.name; sel.appendChild(o);
+      })
+    }
+  }
+  function renderTeamsList(){
+    $('#targetTeams').textContent = state.league.numberOfTeams || 0;
+    const root = $('#teamsList');
+    root.innerHTML = '';
+    state.teams.forEach((t,idx)=>{
+      const div = document.createElement('div');
+      div.className='item';
+      div.innerHTML = `
+        <img class="crest" src="${t.crest||''}" alt="escudo">
+        <div style="min-width:220px">
+          <div><strong>${t.name}</strong></div>
+          <div class="small">${(t.players||[]).length} jugadores</div>
+        </div>
+        <div class="spacer"></div>
+        <button class="btn" data-edit="${t.id}">Editar</button>
+        <button class="btn danger" data-del="${t.id}">Eliminar</button>`;
+      root.appendChild(div);
+    });
+  }
+  function renderPlayers(){
+    const container = $('#playersByTeam');
+    container.innerHTML = '';
+    state.teams.forEach(team=>{
+      const card = document.createElement('div');
+      card.className='card';
+      card.innerHTML = `<h3>${team.name}</h3>`;
+      const list = document.createElement('div');
+      list.className='list';
+      (team.players||[]).forEach((p,i)=>{
+        const row = document.createElement('div');
+        row.className='item';
+        row.innerHTML = `
+          <img class="avatar" src="${p.photo||''}" alt="foto">
+          <div style="flex:2 1 auto;min-width:280px">
+            <div><strong>${p.name}</strong> <span class="small">(${p.nation})</span></div>
+            <div class="small">${p.positions.join(', ')} · ${p.overall} OVR · Pot. ${p.potential} · #${p.number}</div>
+          </div>
+          <div class="tag" title="Pierna buena">🦶 ${p.foot}</div>
+          <div class="tag" title="Filigranas">✨ ${p.skills}★</div>
+          <div class="tag" title="Pierna mala">🦵 ${p.weakFoot}★</div>
+          <div class="spacer"></div>
+          <button class="btn" data-edit-player="${team.id}:${p.id}">Editar</button>
+          <button class="btn danger" data-del-player="${team.id}:${p.id}">Eliminar</button>`;
+        list.appendChild(row);
+      });
+      card.appendChild(list);
+      container.appendChild(card);
+    });
+  }
+
+  // =================== Acciones de Liga ===================
+  $('#leagueLogo').addEventListener('change', async (e)=>{
+    const url = await fileToDataURL(e.target.files[0]);
+    $('#leagueLogoPreview').src = url;
+  });
+  $('#btnCreateLeague').addEventListener('click', async ()=>{
+    state.league.name = $('#leagueName').value.trim();
+    state.league.nation = $('#leagueNation').value.trim();
+    state.league.numberOfTeams = parseInt($('#leagueTeams').value||0,10);
+    state.league.logo = $('#leagueLogoPreview').src||'';
+    alert('Liga guardada ✅');
+  });
+
+  // =================== Equipos ===================
+  $('#btnAddTeam').addEventListener('click', ()=>{
+    const name = prompt('Nombre del equipo:');
+    if(!name) return;
+    const input = document.createElement('input');
+    input.type='file'; input.accept='image/*';
+    input.addEventListener('change', async ()=>{
+      const crest = await fileToDataURL(input.files[0]);
+      state.teams.push({id:String(idSeq++), name, crest, players:[]});
+      renderTeamsList(); renderTeamsSelect();
+    });
+    input.click();
+  });
+  $('#teamsList').addEventListener('click', async (e)=>{
+    const delId = e.target.getAttribute('data-del');
+    const editId = e.target.getAttribute('data-edit');
+    if(delId){
+      if(confirm('¿Eliminar equipo y todos sus jugadores?')){
+        const idx = state.teams.findIndex(t=>t.id===delId);
+        if(idx>-1) state.teams.splice(idx,1);
+        renderTeamsList(); renderTeamsSelect(); renderPlayers();
+      }
+    }
+    if(editId){
+      const team = state.teams.find(t=>t.id===editId);
+      if(!team) return;
+      const newName = prompt('Nuevo nombre de equipo:', team.name) || team.name;
+      // Cambiar escudo
+      if(confirm('¿Cambiar escudo?')){
+        const input = document.createElement('input');
+        input.type='file'; input.accept='image/*';
+        input.addEventListener('change', async ()=>{
+          team.crest = await fileToDataURL(input.files[0]);
+          renderTeamsList(); renderTeamsSelect(); renderPlayers();
+        });
+        input.click();
+      }
+      team.name = newName;
+      renderTeamsList(); renderTeamsSelect(); renderPlayers();
+    }
+  });
+
+  // =================== Jugadores ===================
+  $('#playerPositions').addEventListener('change', (e)=> ensureMaxPositions(e.target,4));
+  $('#playerPhoto').addEventListener('change', async (e)=>{
+    $('#playerPhotoPreview').src = await fileToDataURL(e.target.files[0]);
+  });
+  $('#playerStatsImg').addEventListener('change', async (e)=>{
+    // just preload to keep in cache; we store on save
+    const tmp = await fileToDataURL(e.target.files[0]);
+    e.target.dataset.preview = tmp;
+  });
+  function clearPlayerForm(){
+    $('#playerPhoto').value=''; $('#playerPhotoPreview').src='';
+    $('#playerName').value=''; $('#playerNation').value=''; $('#playerDOB').value='';
+    $('#playerOverall').value=75; $('#playerPotential').value=80; $('#playerNumber').value=9;
+    $('#playerHeight').value=180; $('#playerWeight').value=75; $('#playerFoot').value='Derecha';
+    $('#playerBodyType').value=''; $('#playerSkills').value=3; $('#playerWeakFoot').value=3;
+    Array.from($('#playerPositions').options).forEach(o=>o.selected=false);
+    $('#playerPlaystyles').value='';
+    $('#playerStatsImg').value=''; delete $('#playerStatsImg').dataset.preview;
+  }
+  $('#btnClearPlayer').addEventListener('click', clearPlayerForm);
+
+  $('#btnAddPlayer').addEventListener('click', async ()=>{
+    if(state.teams.length===0){ alert('Primero crea al menos un equipo.'); return; }
+    const teamId = $('#playerTeam').value || state.teams[0].id;
+    const team = state.teams.find(t=>t.id===teamId);
+    const positions = Array.from($('#playerPositions').selectedOptions).map(o=>o.value);
+    if(positions.length===0){ alert('Selecciona al menos una posición.'); return; }
+    const player = {
+      id:String(idSeq++),
+      teamId,
+      photo: $('#playerPhotoPreview').src||'',
+      name: $('#playerName').value.trim(),
+      overall: clamp(parseInt($('#playerOverall').value||1,10),1,99),
+      potential: clamp(parseInt($('#playerPotential').value||1,10),1,99),
+      club: team.name,
+      nation: $('#playerNation').value.trim(),
+      dob: $('#playerDOB').value || '',
+      positions,
+      height: parseInt($('#playerHeight').value||0,10),
+      weight: parseInt($('#playerWeight').value||0,10),
+      number: clamp(parseInt($('#playerNumber').value||1,10),1,99),
+      foot: $('#playerFoot').value,
+      bodyType: $('#playerBodyType').value.trim(),
+      skills: clamp(parseInt($('#playerSkills').value||1,10),1,5),
+      weakFoot: clamp(parseInt($('#playerWeakFoot').value||1,10),1,5),
+      playstyles: splitTags($('#playerPlaystyles').value),
+      statsImg: $('#playerStatsImg').dataset.preview || ''
+    };
+    if(!player.name){ alert('El nombre no puede estar vacío.'); return; }
+    team.players.push(player);
+    renderPlayers(); clearPlayerForm();
+  });
+
+  function splitTags(str){
+    if(!str) return [];
+    return str.split(',').map(s=>s.trim()).filter(Boolean);
+  }
+  function clamp(v,min,max){ return Math.max(min, Math.min(max, v)); }
+
+  // Edición/Eliminación jugador
+  $('#playersByTeam').addEventListener('click', (e)=>{
+    const del = e.target.getAttribute('data-del-player');
+    const edit = e.target.getAttribute('data-edit-player');
+    if(del){
+      const [teamId, playerId] = del.split(':');
+      const team = state.teams.find(t=>t.id===teamId);
+      const idx = team.players.findIndex(p=>p.id===playerId);
+      if(idx>-1 && confirm('¿Eliminar jugador?')){ team.players.splice(idx,1); renderPlayers(); }
+    }
+    if(edit){
+      const [teamId, playerId] = edit.split(':');
+      const team = state.teams.find(t=>t.id===teamId);
+      const p = team.players.find(x=>x.id===playerId);
+      if(!p) return;
+      // Cargar en formulario para edición rápida
+      $('#playerTeam').value = teamId;
+      $('#playerPhotoPreview').src = p.photo||'';
+      $('#playerName').value = p.name; $('#playerNation').value = p.nation; $('#playerDOB').value = p.dob||'';
+      $('#playerOverall').value = p.overall; $('#playerPotential').value = p.potential; $('#playerNumber').value = p.number;
+      $('#playerHeight').value = p.height; $('#playerWeight').value = p.weight; $('#playerFoot').value = p.foot;
+      $('#playerBodyType').value = p.bodyType; $('#playerSkills').value = p.skills; $('#playerWeakFoot').value = p.weakFoot;
+      Array.from($('#playerPositions').options).forEach(o=> o.selected = p.positions.includes(o.value));
+      $('#playerPlaystyles').value = p.playstyles.join(', ');
+      // Al guardar, reemplazamos
+      const originalHandler = $('#btnAddPlayer').onclick;
+      $('#btnAddPlayer').textContent = 'Guardar cambios';
+      $('#btnAddPlayer').onclick = ()=>{
+        p.photo = $('#playerPhotoPreview').src||'';
+        p.name = $('#playerName').value.trim();
+        p.nation = $('#playerNation').value.trim();
+        p.dob = $('#playerDOB').value || '';
+        p.overall = clamp(parseInt($('#playerOverall').value||1,10),1,99);
+        p.potential = clamp(parseInt($('#playerPotential').value||1,10),1,99);
+        p.number = clamp(parseInt($('#playerNumber').value||1,10),1,99);
+        p.height = parseInt($('#playerHeight').value||0,10);
+        p.weight = parseInt($('#playerWeight').value||0,10);
+        p.foot = $('#playerFoot').value;
+        p.bodyType = $('#playerBodyType').value.trim();
+        p.skills = clamp(parseInt($('#playerSkills').value||1,10),1,5);
+        p.weakFoot = clamp(parseInt($('#playerWeakFoot').value||1,10),1,5);
+        const pos = Array.from($('#playerPositions').selectedOptions).map(o=>o.value);
+        if(pos.length===0){ alert('Selecciona al menos una posición.'); return; }
+        if(pos.length>4){ alert('Máx. 4 posiciones.'); return; }
+        p.positions = pos;
+        p.playstyles = splitTags($('#playerPlaystyles').value);
+        renderPlayers(); clearPlayerForm();
+        $('#btnAddPlayer').textContent = 'Añadir jugador';
+        $('#btnAddPlayer').onclick = originalHandler;
+      };
+    }
+  });
+
+  // =================== OCR (Stats) ===================
+  async function runOCRonCurrent(){
+    const fileInput = $('#playerStatsImg');
+    if(!fileInput.files || !fileInput.files[0]){ alert('Primero selecciona una imagen de estadísticas.'); return; }
+    const f = fileInput.files[0];
+    let dataUrl = '';
+    try{ dataUrl = await fileToDataURL(f); }catch(e){ alert('No se pudo leer la imagen.'); return; }
+    $('#statsOCRText').value = 'Procesando…';
+    const { data } = await Tesseract.recognize(dataUrl, 'spa+eng', {logger: m=>{ /* opcional */ }});
+    $('#statsOCRText').value = (data.text||'').trim();
+  }
+  function tryParseStatsFromText(txt){
+    const map = {
+      // Español / Inglés
+      'Centros|Crossing':'crossing','Definicion|Definición|Finishing':'finishing','Cabeceo|Heading Acc\.|Heading':'heading','Pase corto|Short Pass':'short_pass','Voleas|Volleys':'volleys',
+      'Conciencia Def\.|Def\. Aware|Defensa':'def_aware','Entrada|Stand Tackle':'stand_tackle','Barrida|Slide Tackle':'slide_tackle',
+      'Regate|Dribbling':'dribbling','Efecto|Curve':'curve','Faltas|FK\. Acc\.':'fk_acc','Pase largo|Long Passing':'long_passing','Control|Ball Control':'ball_control',
+      'Potencia|Shot Power':'shot_power','Salto|Jumping':'jumping','Resistencia|Stamina':'stamina','Fuerza|Strength':'strength','Tiros lejanos|Long Shots':'long_shots',
+      'Aceleracion|Aceleración|Acceleration':'acceleration','Velocidad|Sprint Speed':'sprint_speed','Agilidad|Agility':'agility','Reacciones|Reactions':'reactions','Balance|Balance':'balance',
+      'Agresividad|Aggression':'aggression','Compostura|Composure':'composure','Intercepciones|Interceptions':'interceptions','Posicionamiento|Att\. Pos\.':'att_pos','Vision|Visión|Vision':'vision','Penaltis|Penalties':'penalties'
+    };
+    const result = {};
+    for(const k in map){
+      const labelRx = new RegExp('(?:^|\n| )(' + k + ')\s*:?\s*(?:-\s*)?(\d{1,2})','i');
+      const m = txt.match(labelRx);
+      if(m){ result[map[k]] = Number(m[2]); }
+    }
+    return result;
+  }
+  $('#btnOCR').addEventListener('click', runOCRonCurrent);
+  $('#btnParseStats').addEventListener('click', ()=>{
+    const txt = $('#statsOCRText').value||''; const parsed = tryParseStatsFromText(txt);
+    $('#statsJSON').textContent = JSON.stringify(parsed,null,2);
+  });
+
+  // =================== Import/Export ===================
+  $('#btnExport').addEventListener('click', ()=>{
+    const payload = {
+      _kind: 'FC25-DB',
+      version: 1,
+      createdAt: new Date().toISOString(),
+      league: state.league,
+      teams: state.teams
+    };
+    const safeName = (state.league.name||'liga').replace(/[^a-z0-9-_]+/gi,'_');
+    downloadJSON(payload, `${safeName}_fc25_db.json`);
+  });
+
+  $('#btnImport').addEventListener('click', ()=>{
+    const input = document.createElement('input');
+    input.type='file'; input.accept='application/json';
+    input.addEventListener('change', async ()=>{
+      try{
+        const text = await input.files[0].text();
+        const data = JSON.parse(text);
+        if(!data || data._kind!=='FC25-DB') throw new Error('Archivo inválido');
+        Object.assign(state.league, data.league||{});
+        state.teams = (data.teams||[]).map(t=>({...t, id:String(t.id)}));
+        idSeq = Math.max(1, ...state.teams.map(t=>Number(t.id)||0), ...state.teams.flatMap(t=>t.players.map(p=>Number(p.id)||0))) + 1;
+        // Pintar
+        $('#leagueName').value = state.league.name||'';
+        $('#leagueNation').value = state.league.nation||'';
+        $('#leagueTeams').value = state.league.numberOfTeams||0;
+        $('#leagueLogoPreview').src = state.league.logo||'';
+        renderTeamsList(); renderTeamsSelect(); renderPlayers();
+        alert('Importación completada ✅');
+      }catch(err){
+        console.error(err); alert('No se pudo importar el archivo.');
+      }
+    });
+    input.click();
+  });
+
+  // =================== Init ===================
+  renderPositions();
+  renderTeamsSelect();
+  renderTeamsList();
+  renderPlayers();
+// =================== DDS Decoder (DXT1/5 + RGBA8) ===================
+  // Ligero decodificador para obtener un PNG DataURL desde un Uint8Array DDS.
+  async function decodeDDS(u8){
+    function readUInt32(off){ return u8[off] | (u8[off+1]<<8) | (u8[off+2]<<16) | (u8[off+3]<<24); }
+    // Comprobación de cabecera
+    if(String.fromCharCode(...u8.slice(0,4))!=='DDS ') throw new Error('DDS inválido');
+    const height = readUInt32(12), width = readUInt32(16);
+    const fourCC = String.fromCharCode(u8[84],u8[85],u8[86],u8[87]);
+    const pfFlags = readUInt32(80);
+    const hasFourCC = (pfFlags & 0x4) !== 0;
+    let rgba;
+    if(hasFourCC){
+      if(fourCC==='DXT1'){ rgba = decodeDXT1(u8, width, height); }
+      else if(fourCC==='DXT5'){ rgba = decodeDXT5(u8, width, height); }
+      else { throw new Error('Formato DDS no soportado: '+fourCC); }
+    } else {
+      // Asumir RGBA8 sin comprimir
+      const pitch = readUInt32(24); // bytes por fila
+      const start = 128; rgba = new Uint8ClampedArray(width*height*4);
+      for(let y=0;y<height;y++){
+        for(let x=0;x<width;x++){
+          const src = start + y*pitch + x*4; const dst = (y*width+x)*4;
+          rgba[dst] = u8[src]; rgba[dst+1]=u8[src+1]; rgba[dst+2]=u8[src+2]; rgba[dst+3]=u8[src+3];
+        }
+      }
+    }
+    // Escribir en canvas y exportar PNG
+    const canvas = document.createElement('canvas'); canvas.width=width; canvas.height=height;
+    const ctx = canvas.getContext('2d'); const imgData = new ImageData(rgba, width, height); ctx.putImageData(imgData,0,0);
+    return canvas.toDataURL('image/png');
+
+    // --- DXT helpers ---
+    function color565to888(c){
+      const r = ((c>>11)&31)*255/31; const g=((c>>5)&63)*255/63; const b=(c&31)*255/31; return [r|0,g|0,b|0,255];
+    }
+    function decodeDXT1(data, w, h){
+      const out = new Uint8ClampedArray(w*h*4); const start=128; let ptr=start; const bw=(w+3>>2), bh=(h+3>>2);
+      for(let by=0; by<bh; by++){
+        for(let bx=0; bx<bw; bx++){
+          const c0 = data[ptr] | (data[ptr+1]<<8); const c1 = data[ptr+2] | (data[ptr+3]<<8); ptr+=4;
+          const lookup = data[ptr] | (data[ptr+1]<<8) | (data[ptr+2]<<16) | (data[ptr+3]<<24); ptr+=4;
+          const col = [color565to888(c0), color565to888(c1)];
+          let c2, c3;
+          if(c0>c1){ c2=[(2*col[0][0]+col[1][0])/3,(2*col[0][1]+col[1][1])/3,(2*col[0][2]+col[1][2])/3,255];
+                      c3=[(2*col[1][0]+col[0][0])/3,(2*col[1][1]+col[0][1])/3,(2*col[1][2]+col[0][2])/3,255]; }
+          else { c2=[(col[0][0]+col[1][0])/2,(col[0][1]+col[1][1])/2,(col[0][2]+col[1][2])/2,255]; c3=[0,0,0,0]; }
+          const pal=[col[0],col[1],c2,c3];
+          for(let py=0;py<4;py++){
+            for(let px=0;px<4;px++){
+              const idx = (lookup>>(2*(4*py+px))) & 3; const x = bx*4+px, y=by*4+py;
+              if(x>=w || y>=h) continue; const di=(y*w+x)*4; const p = pal[idx];
+              out[di]=p[0]|0; out[di+1]=p[1]|0; out[di+2]=p[2]|0; out[di+3]=p[3]|0;
+            }
+          }
+        }
+      }
+      return out;
+    }
+    function decodeDXT5(data, w, h){
+      const out = new Uint8ClampedArray(w*h*4); let ptr=128; const bw=(w+3>>2), bh=(h+3>>2);
+      for(let by=0; by<bh; by++){
+        for(let bx=0; bx<bw; bx++){
+          const a0 = data[ptr++], a1 = data[ptr++];
+          const alphaBits = data[ptr] | (data[ptr+1]<<8) | (data[ptr+2]<<16) | (data[ptr+3]<<24) | (data[ptr+4]<<32) | (data[ptr+5]<<40); ptr+=6;
+          const c0 = data[ptr] | (data[ptr+1]<<8); const c1 = data[ptr+2] | (data[ptr+3]<<8); ptr+=4;
+          const lookup = data[ptr] | (data[ptr+1]<<8) | (data[ptr+2]<<16) | (data[ptr+3]<<24); ptr+=4;
+          const col0 = color565to888(c0), col1 = color565to888(c1);
+          const c2=[(2*col0[0]+col1[0])/3,(2*col0[1]+col1[1])/3,(2*col0[2]+col1[2])/3,255];
+          const c3=[(2*col1[0]+col0[0])/3,(2*col1[1]+col0[1])/3,(2*col1[2]+col0[2])/3,255];
+          const pal=[col0,col1,c2,c3];
+          // build alpha palette
+          const apal=new Array(8); apal[0]=a0; apal[1]=a1;
+          if(a0>a1){ for(let i=2;i<8;i++) apal[i]=((8-i)*a0 + (i-1)*a1)/7; }
+          else { for(let i=2;i<6;i++) apal[i]=((6-i)*a0 + (i-1)*a1)/5; apal[6]=0; apal[7]=255; }
+          for(let py=0;py<4;py++){
+            for(let px=0;px<4;px++){
+              const ci = (lookup>>(2*(4*py+px))) & 3; const x=bx*4+px, y=by*4+py; if(x>=w||y>=h) continue;
+              const di=(y*w+x)*4; const bitPos = 3*(4*py+px); const ai=(alphaBits>>bitPos)&7;
+              out[di]=pal[ci][0]|0; out[di+1]=pal[ci][1]|0; out[di+2]=pal[ci][2]|0; out[di+3]=apal[ai]|0;
+            }
+          }
+        }
+      }
+      return out;
+    }
+  }
+</script>
+</body>
+</html>
